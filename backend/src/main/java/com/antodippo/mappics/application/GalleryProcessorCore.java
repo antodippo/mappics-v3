@@ -47,7 +47,7 @@ public class GalleryProcessorCore implements GalleryProcessor {
 
             Optional<Picture> existing = repository.findPictureById(pictureId);
 
-            if (existing.isPresent() && existing.get().hasAllData()) {
+            if (existing.isPresent() && existing.get().isEnrichmentComplete()) {
                 log.debug("Picture '{}' skipped (already complete)", pictureId);
                 existing.get().getGpsCoordinates().ifPresent(gpsCoords::add);
                 job.pictureCompleted();
@@ -79,14 +79,21 @@ public class GalleryProcessorCore implements GalleryProcessor {
     }
 
     private Picture enrich(Picture picture) {
-        byte[] imageData = fileStorage.readOriginalPicture(
-                picture.getGalleryId(), picture.getOriginalFilename());
+        byte[] imageData = null;
 
-        if (picture.getExifData().isEmpty())
+        if (picture.getExifData().isEmpty()) {
+            imageData = fileStorage.readOriginalPicture(
+                    picture.getGalleryId(), picture.getOriginalFilename());
             picture = enricher.extractExif(picture, imageData);
+        }
 
-        if (picture.getThumbnailUrl().isEmpty() || picture.getFullSizeUrl().isEmpty())
+        if (picture.getThumbnailUrl().isEmpty() || picture.getFullSizeUrl().isEmpty()) {
+            if (imageData == null) {
+                imageData = fileStorage.readOriginalPicture(
+                        picture.getGalleryId(), picture.getOriginalFilename());
+            }
             picture = enricher.resizeImages(picture, imageData);
+        }
 
         if (picture.getGpsCoordinates().isEmpty()) {
             log.warn("No GPS coordinates in '{}', skipping location and weather", picture.getId());
