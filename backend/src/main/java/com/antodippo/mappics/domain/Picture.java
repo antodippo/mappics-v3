@@ -74,6 +74,25 @@ public final class Picture {
                 && weatherData != null;
     }
 
+    /**
+     * True once every enrichment step applicable to this picture's metadata has finished.
+     * Pictures without GPS cannot have location or weather, and pictures without EXIF
+     * takenAt cannot have weather; those permanently absent fields must not cause
+     * repeated re-processing on subsequent imports.
+     */
+    public boolean isEnrichmentComplete() {
+        if (thumbnailUrl == null || fullSizeUrl == null || exifData == null) {
+            return false;
+        }
+        if (gpsCoordinates == null) {
+            return true;
+        }
+        if (locationDescription == null) {
+            return false;
+        }
+        return exifData.takenAt() == null || weatherData != null;
+    }
+
     public String getId() { return id; }
     public String getGalleryId() { return galleryId; }
     public String getOriginalFilename() { return originalFilename; }

@@ -12,10 +12,14 @@ import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import javax.imageio.ImageIO;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -203,7 +207,102 @@ class GalleryImporterCoreTest {
         assertTrue(repository.findById("azores").isPresent());
     }
 
+    @Test
+    void skipsPictureWithoutGpsOnSubsequentImport() throws IOException {
+        AtomicInteger originalReads = new AtomicInteger(0);
+        var trackingStorage = trackingStorage(originalReads);
+        trackingStorage.addPicture("nogps", "plain.jpg", minimalJpeg());
+
+        var repo = new GalleryRepositoryInMemory();
+        var uc = importerFor(trackingStorage, repo);
+
+        uc.importGalleries(job());
+        Picture afterFirstRun = repo.findPictureById("nogps/plain.jpg").orElseThrow();
+        assertTrue(afterFirstRun.isEnrichmentComplete());
+        assertEquals(1, originalReads.get());
+
+        ImportJob secondRun = job();
+        uc.importGalleries(secondRun);
+        assertEquals(1, secondRun.getProcessedPictures());
+        assertEquals(1, originalReads.get(), "Picture without GPS must be skipped on subsequent imports");
+    }
+
+    @Test
+    void skipsPictureWithGpsButNoTakenAtOnSubsequentImport() {
+        AtomicInteger originalReads = new AtomicInteger(0);
+        var trackingStorage = trackingStorage(originalReads);
+        trackingStorage.addPicture("iceland", "no-date.jpg", new byte[]{0x01});
+
+        var repo = new GalleryRepositoryInMemory();
+        Picture noTakenAt = Picture.create("iceland/no-date.jpg", "iceland", "no-date.jpg")
+                .withProcessedImages("http://localhost/thumb.jpg", "http://localhost/full.jpg")
+                .withGpsCoordinates(new GpsCoordinates(64.26, -21.12, null))
+                .withExifData(new ExifData("Sony", "F5121", null, "4.2mm", "f/2.0", 40))
+                .withLocationDescription(new LocationDescription("Reykjavik", "Iceland"));
+        repo.savePicture(noTakenAt);
+
+        var uc = importerFor(trackingStorage, repo);
+        ImportJob secondRun = job();
+        uc.importGalleries(secondRun);
+
+        assertEquals(1, secondRun.getProcessedPictures());
+        assertEquals(0, originalReads.get(), "Picture without takenAt must be skipped once location is fetched");
+    }
+
+    @Test
+    void retriesMissingLocationWithoutRedownloadingOriginalImage() {
+        AtomicInteger originalReads = new AtomicInteger(0);
+        var trackingStorage = trackingStorage(originalReads);
+        trackingStorage.addPicture("iceland", "DSC_0114.JPG", new byte[]{0x01});
+
+        var repo = new GalleryRepositoryInMemory();
+        Picture partial = Picture.create("iceland/DSC_0114.JPG", "iceland", "DSC_0114.JPG")
+                .withExifData(new ExifData("Sony", "F5121",
+                        java.time.LocalDateTime.of(2017, 6, 9, 18, 43, 32), null, null, null))
+                .withGpsCoordinates(new GpsCoordinates(64.26, -21.12, null))
+                .withProcessedImages("http://localhost/thumb.jpg", "http://localhost/full.jpg");
+        repo.savePicture(partial);
+
+        importerFor(trackingStorage, repo).importGalleries(job());
+
+        Picture enriched = repo.findPictureById("iceland/DSC_0114.JPG").orElseThrow();
+        assertTrue(enriched.isEnrichmentComplete());
+        assertEquals(0, originalReads.get(), "Metadata-only retry must not download original image bytes");
+    }
+
+    @Test
+    void retriesMissingImagesWhenExifAlreadyExtracted() throws IOException {
+        AtomicInteger originalReads = new AtomicInteger(0);
+        var trackingStorage = trackingStorage(originalReads);
+        trackingStorage.addPicture("iceland", "DSC_0114.JPG", fixture("galleries/Iceland/DSC_0114.JPG"));
+
+        var repo = new GalleryRepositoryInMemory();
+        Picture exifOnly = Picture.create("iceland/DSC_0114.JPG", "iceland", "DSC_0114.JPG")
+                .withExifData(new ExifData("Sony", "F5121",
+                        java.time.LocalDateTime.of(2017, 6, 9, 18, 43, 32), null, null, null))
+                .withGpsCoordinates(new GpsCoordinates(64.26, -21.12, null));
+        repo.savePicture(exifOnly);
+
+        importerFor(trackingStorage, repo).importGalleries(job());
+
+        Picture enriched = repo.findPictureById("iceland/DSC_0114.JPG").orElseThrow();
+        assertTrue(enriched.isEnrichmentComplete());
+        assertEquals(1, originalReads.get());
+        assertTrue(trackingStorage.thumbnailExists("iceland", "DSC_0114.JPG"));
+        assertTrue(trackingStorage.fullSizeExists("iceland", "DSC_0114.JPG"));
+    }
+
     // ── helpers ──────────────────────────────────────────────────────────────
+
+    private static GalleryFileStorageInMemory trackingStorage(AtomicInteger originalReads) {
+        return new GalleryFileStorageInMemory("http://localhost/processed") {
+            @Override
+            public byte[] readOriginalPicture(String galleryId, String filename) {
+                originalReads.incrementAndGet();
+                return super.readOriginalPicture(galleryId, filename);
+            }
+        };
+    }
 
     private GalleryImporter importerFor(GalleryFileStorage storage, GalleryRepository repo) {
         PictureEnricher enricher = new PictureEnricherCore(
@@ -226,6 +325,14 @@ class GalleryImporterCoreTest {
         try (InputStream in = GalleryImporterCoreTest.class.getClassLoader().getResourceAsStream(path)) {
             assertNotNull(in, "Fixture not found: " + path);
             return in.readAllBytes();
+        }
+    }
+
+    private static byte[] minimalJpeg() throws IOException {
+        BufferedImage img = new BufferedImage(10, 10, BufferedImage.TYPE_INT_RGB);
+        try (ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            ImageIO.write(img, "jpg", out);
+            return out.toByteArray();
         }
     }
 }
