@@ -76,7 +76,7 @@ The import is idempotent — already-processed pictures are skipped field by fie
 - **Local profile** (`application-local.properties`): `GalleryFileStorageInMemory`, `GalleryRepositoryInMemory`, `HTTPClientForLocalDev` (stubs OSM + Open-Meteo), OSM rate limit = 0 ms.
 - **Prod profile**: `GalleryFileStorageWithGoogleStorage`, `GalleryRepositoryUsingFirestore`, `HTTPClientWithJavaHttpClient`, OSM rate limit = 1000 ms.
 - **`LocalDevSeeder`**: walks `src/test/resources/galleries/**` at startup, extracts GPS via EXIF, seeds galleries into the in-memory repository. Does NOT resize images — thumbnails point to the original JPEG via `LocalImageController`.
-- **Import idempotency**: `Picture.hasAllData()` gates the skip; ExifData is always non-null after extraction to avoid retries.
+- **Import idempotency**: `Picture.isEnrichmentComplete()` gates the skip (pictures without GPS or `takenAt` still finish once image resize + EXIF run); `ExifData` is always non-null after extraction to avoid retries.
 - **Async import**: `@Async` on `ProcessUploadedGalleries.processAsync()`; `ImportJob` tracks progress thread-safely with `volatile` + `AtomicInteger`.
 
 ## Domain model

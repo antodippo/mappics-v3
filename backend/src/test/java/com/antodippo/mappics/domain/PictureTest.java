@@ -10,7 +10,7 @@ class PictureTest {
     void newPictureHasNoData() {
         Picture picture = Picture.create("gallery/photo.jpg", "gallery", "photo.jpg");
 
-        assertFalse(picture.hasAllData());
+        assertFalse(picture.isEnrichmentComplete());
         assertTrue(picture.getThumbnailUrl().isEmpty());
         assertTrue(picture.getFullSizeUrl().isEmpty());
         assertTrue(picture.getGpsCoordinates().isEmpty());
@@ -20,19 +20,56 @@ class PictureTest {
     }
 
     @Test
-    void hasAllDataReturnsTrueWhenAllFieldsAreSet() {
-        Picture picture = PictureBuilder.aFullyProcessedPicture();
-
-        assertTrue(picture.hasAllData());
+    void isEnrichmentCompleteReturnsTrueWhenAllFieldsAreSet() {
+        assertTrue(PictureBuilder.aFullyProcessedPicture().isEnrichmentComplete());
     }
 
     @Test
-    void hasAllDataReturnsFalseWhenAnyFieldIsMissing() {
-        assertFalse(new PictureBuilder().withNoProcessedImages().build().hasAllData());
-        assertFalse(new PictureBuilder().withNoGps().build().hasAllData());
-        assertFalse(new PictureBuilder().withNoExif().build().hasAllData());
-        assertFalse(new PictureBuilder().withNoLocation().build().hasAllData());
-        assertFalse(new PictureBuilder().withNoWeather().build().hasAllData());
+    void isEnrichmentCompleteReturnsFalseWhenImagesOrExifAreMissing() {
+        assertFalse(new PictureBuilder().withNoProcessedImages().build().isEnrichmentComplete());
+        assertFalse(new Picture("g/p.jpg", "g", "p.jpg", "https://example.com/thumb.jpg", null,
+                null, new ExifData(null, null, null, null, null, null), null, null).isEnrichmentComplete());
+        assertFalse(new PictureBuilder().withNoExif().build().isEnrichmentComplete());
+    }
+
+    @Test
+    void isEnrichmentCompleteReturnsTrueWhenGpsIsMissing() {
+        Picture noGps = new PictureBuilder()
+                .withNoGps()
+                .withNoLocation()
+                .withNoWeather()
+                .build();
+
+        assertTrue(noGps.isEnrichmentComplete());
+    }
+
+    @Test
+    void isEnrichmentCompleteReturnsFalseWhenGpsPresentButLocationMissing() {
+        Picture missingLocation = new PictureBuilder()
+                .withNoLocation()
+                .build();
+
+        assertFalse(missingLocation.isEnrichmentComplete());
+    }
+
+    @Test
+    void isEnrichmentCompleteReturnsTrueWhenTakenAtMissingAndWeatherAbsent() {
+        Picture noTakenAt = Picture.create("g/p.jpg", "g", "p.jpg")
+                .withProcessedImages("https://example.com/thumb.jpg", "https://example.com/full.jpg")
+                .withGpsCoordinates(new GpsCoordinates(51.5, -0.1, null))
+                .withExifData(new ExifData("Nikon", "D750", null, "35mm", "f/4", 200))
+                .withLocationDescription(new LocationDescription("London", "Capital of UK"));
+
+        assertTrue(noTakenAt.isEnrichmentComplete());
+    }
+
+    @Test
+    void isEnrichmentCompleteReturnsFalseWhenTakenAtPresentButWeatherMissing() {
+        Picture missingWeather = new PictureBuilder()
+                .withNoWeather()
+                .build();
+
+        assertFalse(missingWeather.isEnrichmentComplete());
     }
 
     @Test
@@ -61,7 +98,7 @@ class PictureTest {
                 .withLocationDescription(location)
                 .withWeatherData(weather);
 
-        assertTrue(picture.hasAllData());
+        assertTrue(picture.isEnrichmentComplete());
         assertEquals(gps, picture.getGpsCoordinates().orElseThrow());
         assertEquals("Nikon", picture.getExifData().orElseThrow().cameraMake());
         assertEquals("London", picture.getLocationDescription().orElseThrow().name());

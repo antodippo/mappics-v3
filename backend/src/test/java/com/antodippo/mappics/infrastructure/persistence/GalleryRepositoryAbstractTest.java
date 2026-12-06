@@ -102,7 +102,10 @@ abstract class GalleryRepositoryAbstractTest {
         repository.savePicture(picture);
 
         Picture found = repository.findPictureById("iceland/DSC_0001.JPG").orElseThrow();
-        assertTrue(found.hasAllData());
+        assertTrue(found.isEnrichmentComplete());
+        assertEquals("https://example.com/thumb.jpg", found.getThumbnailUrl().orElseThrow());
+        assertEquals("https://example.com/full.jpg", found.getFullSizeUrl().orElseThrow());
+        assertTrue(found.getGpsCoordinates().isPresent());
         assertEquals("Canon", found.getExifData().orElseThrow().cameraMake());
         assertEquals("London", found.getLocationDescription().orElseThrow().name());
         assertEquals(18.5, found.getWeatherData().orElseThrow().temperatureCelsius(), 0.01);
@@ -190,5 +193,18 @@ abstract class GalleryRepositoryAbstractTest {
 
         // exifData == null means "not yet extracted"; must survive a save/load cycle
         assertTrue(found.getExifData().isEmpty());
+    }
+
+    @Test
+    void emptyExifDataRoundtripsAsPresent() {
+        Picture picture = Picture.create("iceland/p1.jpg", "iceland", "p1.jpg")
+                .withExifData(new ExifData(null, null, null, null, null, null));
+        repository.savePicture(picture);
+
+        Picture found = repository.findPictureById("iceland/p1.jpg").orElseThrow();
+
+        // Non-null empty ExifData signals extraction already ran even when no tags exist
+        assertTrue(found.getExifData().isPresent());
+        assertNull(found.getExifData().orElseThrow().takenAt());
     }
 }
