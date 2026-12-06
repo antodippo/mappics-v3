@@ -10,29 +10,13 @@ class PictureTest {
     void newPictureHasNoData() {
         Picture picture = Picture.create("gallery/photo.jpg", "gallery", "photo.jpg");
 
-        assertFalse(picture.hasAllData());
+        assertFalse(picture.isEnrichmentComplete());
         assertTrue(picture.getThumbnailUrl().isEmpty());
         assertTrue(picture.getFullSizeUrl().isEmpty());
         assertTrue(picture.getGpsCoordinates().isEmpty());
         assertTrue(picture.getExifData().isEmpty());
         assertTrue(picture.getLocationDescription().isEmpty());
         assertTrue(picture.getWeatherData().isEmpty());
-    }
-
-    @Test
-    void hasAllDataReturnsTrueWhenAllFieldsAreSet() {
-        Picture picture = PictureBuilder.aFullyProcessedPicture();
-
-        assertTrue(picture.hasAllData());
-    }
-
-    @Test
-    void hasAllDataReturnsFalseWhenAnyFieldIsMissing() {
-        assertFalse(new PictureBuilder().withNoProcessedImages().build().hasAllData());
-        assertFalse(new PictureBuilder().withNoGps().build().hasAllData());
-        assertFalse(new PictureBuilder().withNoExif().build().hasAllData());
-        assertFalse(new PictureBuilder().withNoLocation().build().hasAllData());
-        assertFalse(new PictureBuilder().withNoWeather().build().hasAllData());
     }
 
     @Test
@@ -56,7 +40,6 @@ class PictureTest {
                 .withNoWeather()
                 .build();
 
-        assertFalse(noGps.hasAllData());
         assertTrue(noGps.isEnrichmentComplete());
     }
 
@@ -77,7 +60,6 @@ class PictureTest {
                 .withExifData(new ExifData("Nikon", "D750", null, "35mm", "f/4", 200))
                 .withLocationDescription(new LocationDescription("London", "Capital of UK"));
 
-        assertFalse(noTakenAt.hasAllData());
         assertTrue(noTakenAt.isEnrichmentComplete());
     }
 
@@ -116,7 +98,7 @@ class PictureTest {
                 .withLocationDescription(location)
                 .withWeatherData(weather);
 
-        assertTrue(picture.hasAllData());
+        assertTrue(picture.isEnrichmentComplete());
         assertEquals(gps, picture.getGpsCoordinates().orElseThrow());
         assertEquals("Nikon", picture.getExifData().orElseThrow().cameraMake());
         assertEquals("London", picture.getLocationDescription().orElseThrow().name());

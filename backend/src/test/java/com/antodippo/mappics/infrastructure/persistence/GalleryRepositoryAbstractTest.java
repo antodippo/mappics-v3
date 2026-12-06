@@ -102,7 +102,10 @@ abstract class GalleryRepositoryAbstractTest {
         repository.savePicture(picture);
 
         Picture found = repository.findPictureById("iceland/DSC_0001.JPG").orElseThrow();
-        assertTrue(found.hasAllData());
+        assertTrue(found.isEnrichmentComplete());
+        assertEquals("https://example.com/thumb.jpg", found.getThumbnailUrl().orElseThrow());
+        assertEquals("https://example.com/full.jpg", found.getFullSizeUrl().orElseThrow());
+        assertTrue(found.getGpsCoordinates().isPresent());
         assertEquals("Canon", found.getExifData().orElseThrow().cameraMake());
         assertEquals("London", found.getLocationDescription().orElseThrow().name());
         assertEquals(18.5, found.getWeatherData().orElseThrow().temperatureCelsius(), 0.01);

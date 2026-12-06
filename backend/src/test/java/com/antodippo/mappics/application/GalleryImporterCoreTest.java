@@ -56,7 +56,7 @@ class GalleryImporterCoreTest {
         useCase.importGalleries(job());
 
         Picture picture = repository.findPictureById("iceland/DSC_0114.JPG").orElseThrow();
-        assertTrue(picture.hasAllData());
+        assertTrue(picture.isEnrichmentComplete());
         assertTrue(picture.getThumbnailUrl().isPresent());
         assertTrue(picture.getFullSizeUrl().isPresent());
         assertTrue(picture.getGpsCoordinates().isPresent());

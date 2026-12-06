@@ -65,15 +65,6 @@ public final class Picture {
                 gpsCoordinates, exifData, locationDescription, weatherData);
     }
 
-    public boolean hasAllData() {
-        return thumbnailUrl != null
-                && fullSizeUrl != null
-                && gpsCoordinates != null
-                && exifData != null
-                && locationDescription != null
-                && weatherData != null;
-    }
-
     /**
      * True once every enrichment step applicable to this picture's metadata has finished.
      * Pictures without GPS cannot have location or weather, and pictures without EXIF
