@@ -1,13 +1,19 @@
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
+import { useMap } from 'react-leaflet'
 import L from 'leaflet'
+import { HeatLayer } from 'leaflet.heat'
 import HeatmapPage from './HeatmapPage.jsx'
 import { jsonResponse } from '../test/fixtures.js'
 
 // leaflet + react-leaflet are mocked in src/test/setup.js. The mocked useMap
-// reports zoom 8 (>= the thumbnail threshold), so these tests exercise the
-// clustered-thumbnail branch.
+// defaults to zoom 8 (>= the thumbnail threshold), exercising the clustered
+// branch; the heatmap test overrides getZoom to 2 to cover the low-zoom branch.
+afterEach(() => {
+  vi.restoreAllMocks()
+})
+
 function renderPage() {
   return render(
     <MemoryRouter initialEntries={['/heatmap']}>
@@ -43,6 +49,29 @@ describe('HeatmapPage', () => {
     // effect builds the cluster, so wait on the effect itself, not on the DOM.
     await waitFor(() => expect(L.markerClusterGroup).toHaveBeenCalled())
     expect(L.marker).toHaveBeenCalledWith([46.5, 6.6], expect.any(Object))
+    expect(HeatLayer).not.toHaveBeenCalled()
+  })
+
+  it('builds a heatmap layer when zoomed out and removes it on unmount', async () => {
+    const map = useMap()
+    vi.spyOn(map, 'getZoom').mockReturnValue(2)
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse([point()])))
+
+    const { unmount } = renderPage()
+
+    await waitFor(() =>
+      expect(HeatLayer).toHaveBeenCalledWith([[46.5, 6.6]], {
+        radius: 22,
+        blur: 18,
+        maxZoom: 7,
+      }),
+    )
+    const heatInstance = HeatLayer.mock.results[0].value
+    expect(heatInstance.addTo).toHaveBeenCalledWith(map)
+    expect(L.markerClusterGroup).not.toHaveBeenCalled()
+
+    unmount()
+    expect(heatInstance.remove).toHaveBeenCalled()
   })
 
   it('shows an error placeholder when the request fails', async () => {

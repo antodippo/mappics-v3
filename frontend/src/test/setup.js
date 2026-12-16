@@ -14,30 +14,35 @@ vi.mock('react-leaflet', async () => {
   // TileLayer forwards its url so tests can assert which tiles a basemap renders.
   const tileBox = (testid) => ({ url, children }) =>
     React.createElement('div', { 'data-testid': testid, 'data-url': url }, children)
+  const mockMap = {
+    fitBounds: () => {},
+    setView: () => {},
+    getZoom: () => 8,
+    addControl: () => {},
+    removeControl: () => {},
+    on: () => {},
+    off: () => {},
+  }
   return {
     MapContainer: box('map-container'),
     TileLayer: tileBox('tile-layer'),
     Marker: box('marker'),
     Tooltip: box('tooltip'),
     ZoomControl: box('zoom-control'),
-    useMap: () => ({
-      fitBounds: () => {},
-      setView: () => {},
-      getZoom: () => 8,
-      addControl: () => {},
-      removeControl: () => {},
-      on: () => {},
-      off: () => {},
-    }),
+    useMap: () => mockMap,
   }
 })
 
 // ── Leaflet plugins ───────────────────────────────────────────────────────────
-// leaflet.heat / leaflet.markercluster are legacy UMD modules that mutate a
-// global `L`; they can't run against the mocked leaflet below, so neutralise
-// their side-effect imports. The factory functions they'd add are stubbed on the
-// leaflet mock instead.
-vi.mock('leaflet.heat', () => ({}))
+// leaflet.heat 1.x is an ES module exporting HeatLayer; stub it with a
+// constructible mock. leaflet.markercluster is a legacy UMD module that mutates
+// a global `L` and can't run against the mocked leaflet below, so neutralise its
+// side-effect import and stub markerClusterGroup on the leaflet mock instead.
+vi.mock('leaflet.heat', () => ({
+  HeatLayer: vi.fn(function () {
+    return { addTo: vi.fn(), remove: vi.fn() }
+  }),
+}))
 vi.mock('leaflet.markercluster', () => ({}))
 
 // ── leaflet ─────────────────────────────────────────────────────────────────
@@ -49,7 +54,6 @@ vi.mock('leaflet', () => {
   const L = {
     divIcon: (options) => ({ options }),
     marker: vi.fn(() => ({ on: () => {} })),
-    heatLayer: vi.fn(() => ({ addTo: () => {}, remove: () => {} })),
     markerClusterGroup: vi.fn(() => ({ addLayer: () => {}, addTo: () => {}, remove: () => {} })),
     control: () => {
       const ctrl = {

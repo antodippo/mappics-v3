@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo } from 'react'
 import { MapContainer, ZoomControl, useMap } from 'react-leaflet'
 import { useNavigate } from 'react-router-dom'
 import L from 'leaflet'
+import { HeatLayer } from 'leaflet.heat'
 import '../leafletPlugins.js'
 import { fetchPictures } from '../api/client.js'
 import BasemapLayer from '../components/BasemapLayer.jsx'
@@ -50,7 +51,7 @@ function PictureLayers({ points, navigate }) {
   // Heatmap — only while zoomed out.
   useEffect(() => {
     if (showThumbnails) return
-    const heat = L.heatLayer(
+    const heat = new HeatLayer(
       points.map(p => [p.gps.latitude, p.gps.longitude]),
       { radius: 22, blur: 18, maxZoom: THUMBNAIL_ZOOM },
     )
