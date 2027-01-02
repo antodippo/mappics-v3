@@ -34,16 +34,19 @@ vi.mock('react-leaflet', async () => {
 })
 
 // ── Leaflet plugins ───────────────────────────────────────────────────────────
-// leaflet.heat 1.x is an ES module exporting HeatLayer; stub it with a
-// constructible mock. leaflet.markercluster is a legacy UMD module that mutates
-// a global `L` and can't run against the mocked leaflet below, so neutralise its
-// side-effect import and stub markerClusterGroup on the leaflet mock instead.
+// leaflet.heat 1.x and leaflet.markercluster 2.x are ES modules exporting
+// constructible layer classes; stub them with constructible mocks so component
+// tests don't run real Leaflet internals against the mocked `leaflet` below.
 vi.mock('leaflet.heat', () => ({
   HeatLayer: vi.fn(function () {
     return { addTo: vi.fn(), remove: vi.fn() }
   }),
 }))
-vi.mock('leaflet.markercluster', () => ({}))
+vi.mock('leaflet.markercluster', () => ({
+  MarkerClusterGroup: vi.fn(function () {
+    return { addLayer: vi.fn(), addTo: vi.fn(), remove: vi.fn() }
+  }),
+}))
 
 // ── leaflet ─────────────────────────────────────────────────────────────────
 // Just enough of the imperative API the components touch: divIcon (icons),
@@ -54,7 +57,6 @@ vi.mock('leaflet', () => {
   const L = {
     divIcon: (options) => ({ options }),
     marker: vi.fn(() => ({ on: () => {} })),
-    markerClusterGroup: vi.fn(() => ({ addLayer: () => {}, addTo: () => {}, remove: () => {} })),
     control: () => {
       const ctrl = {
         onAdd: null,

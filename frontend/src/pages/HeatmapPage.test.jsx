@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { useMap } from 'react-leaflet'
 import L from 'leaflet'
 import { HeatLayer } from 'leaflet.heat'
+import { MarkerClusterGroup } from 'leaflet.markercluster'
 import HeatmapPage from './HeatmapPage.jsx'
 import { jsonResponse } from '../test/fixtures.js'
 
@@ -40,16 +41,26 @@ describe('HeatmapPage', () => {
     expect(await screen.findByRole('link', { name: 'Mappics' })).toBeInTheDocument()
   })
 
-  it('builds a clustered marker layer from the fetched points', async () => {
+  it('builds a clustered marker layer from the fetched points and removes it on unmount', async () => {
+    const map = useMap()
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse([point()])))
 
-    renderPage()
+    const { unmount } = renderPage()
 
     // The header link lands in the DOM one commit before PictureLayers' passive
     // effect builds the cluster, so wait on the effect itself, not on the DOM.
-    await waitFor(() => expect(L.markerClusterGroup).toHaveBeenCalled())
+    await waitFor(() =>
+      expect(MarkerClusterGroup).toHaveBeenCalledWith({ chunkedLoading: true }),
+    )
     expect(L.marker).toHaveBeenCalledWith([46.5, 6.6], expect.any(Object))
+    const markerInstance = L.marker.mock.results[0].value
+    const clusterInstance = MarkerClusterGroup.mock.results[0].value
+    expect(clusterInstance.addLayer).toHaveBeenCalledWith(markerInstance)
+    expect(clusterInstance.addTo).toHaveBeenCalledWith(map)
     expect(HeatLayer).not.toHaveBeenCalled()
+
+    unmount()
+    expect(clusterInstance.remove).toHaveBeenCalled()
   })
 
   it('builds a heatmap layer when zoomed out and removes it on unmount', async () => {
@@ -68,7 +79,7 @@ describe('HeatmapPage', () => {
     )
     const heatInstance = HeatLayer.mock.results[0].value
     expect(heatInstance.addTo).toHaveBeenCalledWith(map)
-    expect(L.markerClusterGroup).not.toHaveBeenCalled()
+    expect(MarkerClusterGroup).not.toHaveBeenCalled()
 
     unmount()
     expect(heatInstance.remove).toHaveBeenCalled()
