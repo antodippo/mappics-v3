@@ -23,18 +23,24 @@ describe('Leaflet plugins contract', () => {
     expect(layer.options).toMatchObject({ radius: 22, blur: 18, maxZoom: 7 })
   })
 
-  it('leafletPlugins attaches L.markerClusterGroup to Leaflet', async () => {
+  it('leaflet.markercluster exports a constructible MarkerClusterGroup compatible with Leaflet', async () => {
     vi.resetModules()
     const { default: L } = await import('leaflet')
-    await import('./leafletPlugins.js')
+    const { MarkerClusterGroup } = await import('leaflet.markercluster')
+    await import('leaflet.markercluster/dist/MarkerCluster.Default.css')
 
     expect(L.version).toMatch(/^\d+\.\d+\.\d+/)
-    expect(typeof L.markerClusterGroup).toBe('function')
+    expect(vi.isMockFunction(MarkerClusterGroup)).toBe(false)
 
-    const cluster = L.markerClusterGroup({ chunkedLoading: true })
+    const cluster = new MarkerClusterGroup({ chunkedLoading: true })
     expect(cluster).toBeInstanceOf(L.Layer)
     expect(typeof cluster.addLayer).toBe('function')
     expect(typeof cluster.addTo).toBe('function')
     expect(typeof cluster.remove).toBe('function')
+    expect(cluster.options).toMatchObject({ chunkedLoading: true })
+
+    const marker = L.marker([46.5, 6.6])
+    cluster.addLayer(marker)
+    expect(cluster.hasLayer(marker)).toBe(true)
   })
 })

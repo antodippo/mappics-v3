@@ -3,7 +3,8 @@ import { MapContainer, ZoomControl, useMap } from 'react-leaflet'
 import { useNavigate } from 'react-router-dom'
 import L from 'leaflet'
 import { HeatLayer } from 'leaflet.heat'
-import '../leafletPlugins.js'
+import { MarkerClusterGroup } from 'leaflet.markercluster'
+import 'leaflet.markercluster/dist/MarkerCluster.Default.css'
 import { fetchPictures } from '../api/client.js'
 import BasemapLayer from '../components/BasemapLayer.jsx'
 import AppHeader from '../components/AppHeader.jsx'
@@ -62,7 +63,7 @@ function PictureLayers({ points, navigate }) {
   // Clustered thumbnails — only while zoomed in.
   useEffect(() => {
     if (!showThumbnails) return
-    const cluster = L.markerClusterGroup({ chunkedLoading: true })
+    const cluster = new MarkerClusterGroup({ chunkedLoading: true })
     points.forEach(p => {
       const marker = L.marker([p.gps.latitude, p.gps.longitude], { icon: thumbIcon(p.thumbnailUrl) })
       marker.on('click', () => navigate(`/gallery/${p.galleryId}`, { state: { from: '/heatmap', fromLabel: 'Heatmap' } }))
